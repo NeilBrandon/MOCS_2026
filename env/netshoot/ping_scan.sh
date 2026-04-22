@@ -2,7 +2,7 @@
 # ping_scan.sh — Scans 172.21.5.0/24, checks port 502, and parses Modbus FC43 response
 
 SUBNET="172.21.5"
-IP_STOP=30
+IP_STOP=10
 PORT=502
 PING_TIMEOUT=1
 TCP_TIMEOUT=2
