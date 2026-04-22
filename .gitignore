@@ -1,0 +1,13 @@
+# Scratch notes for presentation
+*.md
+
+# Bash stuff in the netshoot
+.bash_history
+.python_history
+.viminfo
+
+# Python cache
+__pycache__
+
+# Script working dir
+Scripts

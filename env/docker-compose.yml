@@ -1,0 +1,85 @@
+services:
+  redis:
+    image: redis:latest
+    container_name: redis
+    hostname: redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 1s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - backend-net
+  epms:
+    build:
+      context: ./virtual_device
+      dockerfile: Dockerfile
+    container_name: epms
+    networks:
+      - backend-net
+    environment:
+      - VERSION=EPMS
+    depends_on:
+      - redis
+  cooling:
+    build:
+      context: ./virtual_device
+      dockerfile: Dockerfile
+    container_name: cooling
+    networks:
+      - backend-net
+    environment:
+      - VERSION=COOLING
+    depends_on:
+      - redis
+  bms:
+    build:
+      context: ./virtual_device
+      dockerfile: Dockerfile
+    container_name: bms
+#    ports:
+#      - "5023:502"
+    networks:
+      - backend-net
+    environment:
+      - VERSION=BMS
+    depends_on:
+      - redis
+  ignition:
+    image: inductiveautomation/ignition:8.3.4
+    volumes:
+      - ignition-data:/usr/local/bin/ignition/data
+    container_name: ignition
+    ports:
+      - "8088:8088"
+    networks:
+      - backend-net
+    environment:
+      - ACCEPT_IGNITION_EULA=Y
+      - GATEWAY_ADMIN_USERNAME=admin
+      - GATEWAY_ADMIN_PASSWORD=password
+      - IGNITION_EDITION=standard
+      # - GATEWAY_MODULES_ENABLED=perspective,webdev,opc-ua,opc-ua-server,tags,modbus-driver-v2,bacnet-driver
+    restart: unless-stopped
+  netshoot:
+    image: nicolaka/netshoot:latest
+    container_name: netshoot
+    volumes:
+      - ./netshoot:/root
+    # Keep the container running so you can exec into it
+    # docker exec -it netshoot bash
+    command: ["tail", "-f", "/dev/null"]
+    networks:
+      - backend-net
+    hostname: netshoot
+networks:
+  backend-net:
+    ipam:
+      config:
+        - subnet: 172.21.5.0/24
+volumes:
+  ignition-data:
