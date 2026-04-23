@@ -4,6 +4,36 @@
   "source": "https://marketplace.visualstudio.com/items?itemName=pomdtr.excalidraw-editor",
   "elements": [
     {
+      "id": "znxAayarTVOpEu0nl5jec",
+      "type": "rectangle",
+      "x": 67.75,
+      "y": 29.75,
+      "width": 767,
+      "height": 316,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "#b2f2bb",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "index": "Zr",
+      "roundness": {
+        "type": 3
+      },
+      "seed": 986781228,
+      "version": 230,
+      "versionNonce": 856657172,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1776957977176,
+      "link": null,
+      "locked": false
+    },
+    {
       "id": "6UENL2FDry2KWujJcZUeE",
       "type": "rectangle",
       "x": 434.5,
@@ -101,8 +131,8 @@
         "type": 3
       },
       "seed": 298709102,
-      "version": 334,
-      "versionNonce": 125061362,
+      "version": 336,
+      "versionNonce": 840578452,
       "isDeleted": false,
       "boundElements": [
         {
@@ -110,7 +140,7 @@
           "id": "OAsW_uEcD1ZQFkbEjMdW5"
         }
       ],
-      "updated": 1776859331998,
+      "updated": 1776957979829,
       "link": null,
       "locked": false
     },
