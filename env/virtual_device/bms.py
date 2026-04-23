@@ -41,9 +41,16 @@ input_registers = ModbusSequentialDataBlock(0, input_registers_data)
 coils = ModbusSequentialDataBlock(0, coils_data)
 discrete_inputs = ModbusSequentialDataBlock(0, discrete_inputs_data)
 
-# Define the Modbus slave context
+# Define the Modbus slave context.
+# zero_mode=True: wire address == datablock index (no +1 PLC-style shim).
+# Without this, clients reading HR[1] actually see block[2], shifting every
+# value in the published register map down by one.
 slave_context = ModbusSlaveContext(
-    di=discrete_inputs, co=coils, hr=holding_registers, ir=input_registers
+    di=discrete_inputs,
+    co=coils,
+    hr=holding_registers,
+    ir=input_registers,
+    zero_mode=True,
 )
 context = ModbusServerContext(slaves=slave_context, single=True)
 
@@ -104,16 +111,19 @@ def update_bms(r):
 
     if setpoint[0] == 0:
         setpoint = 21.0
+        holding_registers_data[6] = int(setpoint)
     else:
         setpoint = setpoint[0]
 
     if warn_temp[0] == 0:
         warn_temp = 24.0
+        holding_registers_data[7] = int(warn_temp)
     else:
         warn_temp = warn_temp[0]
 
     if crit_temp[0] == 0:
         crit_temp = 26.0
+        holding_registers_data[8] = int(crit_temp)
     else:
         crit_temp = crit_temp[0]
 

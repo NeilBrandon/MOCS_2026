@@ -25,8 +25,8 @@ Usage
     python3 console_scada.py
 
     # Run from the host, pointing at mapped IPs/ports:
-    python3 console_scada.py \
-        --bms-host 172.21.5.10 --epms-host 172.21.5.11 \
+    python3 console_scada.py \\
+        --bms-host 172.21.5.10 --epms-host 172.21.5.11 \\
         --cooling-host 172.21.5.12 --interval 1.0
 
     # Poll faster (minimum 0.2s):
@@ -37,6 +37,10 @@ Keys
     q / Q / Esc   quit
     r / R         force immediate re-scan of all devices
     space         pause / resume polling
+    b / B         show only the BMS panel
+    e / E         show only the EPMS panel
+    c / C         show only the COOLING panel
+    a / A         show all panels (default)
 """
 
 from __future__ import annotations
@@ -408,6 +412,15 @@ def ui_main(stdscr, devices: List[DeviceState],
         time.sleep(0.1)
     rescan_evt.clear()
 
+    # Focus filter: None = show all panels; otherwise a device name
+    # ("BMS" / "EPMS" / "COOLING"). Switched via b/e/c; 'a' returns to all.
+    focus: Optional[str] = None
+    focus_keys = {
+        ord('b'): "BMS",     ord('B'): "BMS",
+        ord('e'): "EPMS",    ord('E'): "EPMS",
+        ord('c'): "COOLING", ord('C'): "COOLING",
+    }
+
     while not stop_evt.is_set():
         stdscr.erase()
         h, w = stdscr.getmaxyx()
@@ -417,32 +430,42 @@ def ui_main(stdscr, devices: List[DeviceState],
         _safe_addstr(stdscr, 0, max(0, (w - len(banner)) // 2),
                      banner, curses.color_pair(C_TITLE) | curses.A_BOLD)
         clock = time.strftime("%Y-%m-%d %H:%M:%S")
-        _safe_addstr(stdscr, 1, 2, clock, curses.color_pair(C_DIM))
-        hint = "q=quit  r=rescan  space=pause"
+        focus_tag = f"[focus: {focus}]" if focus else "[focus: ALL]"
+        _safe_addstr(stdscr, 1, 2, f"{clock}  {focus_tag}",
+                     curses.color_pair(C_DIM))
+        hint = "q=quit  r=rescan  space=pause  b=BMS  e=EPMS  c=COOLING  a=ALL"
         if pause_evt.is_set():
             hint = "[PAUSED] " + hint
-            _safe_addstr(stdscr, 1, w - len(hint) - 2, hint,
+            _safe_addstr(stdscr, 1, max(0, w - len(hint) - 2), hint,
                          curses.color_pair(C_BAD) | curses.A_BOLD)
         else:
-            _safe_addstr(stdscr, 1, w - len(hint) - 2, hint,
+            _safe_addstr(stdscr, 1, max(0, w - len(hint) - 2), hint,
                          curses.color_pair(C_DIM))
 
-        # Layout: side-by-side if wide, stacked if narrow
+        # Decide which devices to render based on focus
+        visible = [d for d in devices if focus is None or d.name == focus]
+        if not visible:  # stale focus somehow; fall back to all
+            visible = devices
+            focus = None
+
+        # Layout: single device uses full area; otherwise side-by-side or stacked
         top = 3
         usable_h = h - top - 1
-        panel_rows = max(len(d.reg_map) for d in devices) + 8
-        side_by_side = (w >= 3 * 44) and (usable_h >= panel_rows)
+        panel_rows = max(len(d.reg_map) for d in visible) + 8
 
-        if side_by_side:
-            panel_w = (w - 4) // len(devices)
-            for i, dev in enumerate(devices):
+        if len(visible) == 1:
+            _draw_panel(stdscr, top, 2, w - 4, usable_h, visible[0])
+        elif (w >= 3 * 44) and (usable_h >= panel_rows):
+            panel_w = (w - 4) // len(visible)
+            for i, dev in enumerate(visible):
                 left = 2 + i * panel_w
                 _draw_panel(stdscr, top, left, panel_w,
                             min(panel_rows, usable_h), dev)
         else:
-            panel_h = usable_h // len(devices)
-            for i, dev in enumerate(devices):
-                _draw_panel(stdscr, top + i * panel_h, 2, w - 4, panel_h, dev)
+            panel_h = usable_h // len(visible)
+            for i, dev in enumerate(visible):
+                _draw_panel(stdscr, top + i * panel_h, 2,
+                            w - 4, panel_h, dev)
 
         stdscr.refresh()
 
@@ -461,13 +484,15 @@ def ui_main(stdscr, devices: List[DeviceState],
                 pause_evt.clear()
             else:
                 pause_evt.set()
+        elif key in focus_keys:
+            focus = focus_keys[key]
+        elif key in (ord('a'), ord('A')):
+            focus = None
         elif key == curses.KEY_RESIZE:
-            # Next iteration re-queries dims and redraws
             pass
 
         # Clear rescan latch after one cycle
         if rescan_evt.is_set():
-            # Give pollers a beat to pick it up, then unlatch
             time.sleep(0.05)
             rescan_evt.clear()
 
@@ -537,7 +562,8 @@ def dump_once(devices: List[DeviceState]) -> None:
                 raw = dev.values.get(addr)
                 val_s = _format_value(raw, scale, unit, signed)
                 tag_s = f"{tag}{' (W)' if writable else ''}"
-                print(f"  HR[{addr:>3}] {tag_s:<18} raw=0x{raw:04X}  {val_s}")
+                raw_s = f"0x{raw:04X}" if raw is not None else "  -- "
+                print(f"  HR[{addr:>3}] {tag_s:<18} raw={raw_s}  {val_s}")
         except Exception as e:
             print(f"  POLL ERROR: {type(e).__name__}: {e}")
 

@@ -14,7 +14,9 @@ from pymodbus.datastore import (
 from pymodbus.server.async_io import StartTcpServer
 from pymodbus.device import ModbusDeviceIdentification
 from pymodbus.exceptions import ConnectionException
-from connection_tracker import get_connection_count  # noqa: F401 — installs patch on import
+from connection_tracker import (
+    get_connection_count,
+)  # noqa: F401 — installs patch on import
 
 # Enable logging
 logging.basicConfig(
@@ -39,9 +41,16 @@ input_registers = ModbusSequentialDataBlock(0, input_registers_data)
 coils = ModbusSequentialDataBlock(0, coils_data)
 discrete_inputs = ModbusSequentialDataBlock(0, discrete_inputs_data)
 
-# Define the Modbus slave context
+# Define the Modbus slave context.
+# zero_mode=True: wire address == datablock index (no +1 PLC-style shim).
+# Without this, clients reading HR[1] actually see block[2], shifting every
+# value in the published register map down by one.
 slave_context = ModbusSlaveContext(
-    di=discrete_inputs, co=coils, hr=holding_registers, ir=input_registers
+    di=discrete_inputs,
+    co=coils,
+    hr=holding_registers,
+    ir=input_registers,
+    zero_mode=True,
 )
 context = ModbusServerContext(slaves=slave_context, single=True)
 
@@ -95,6 +104,9 @@ def update_cooling(r):
     """
     log.info("Updating Modbus registers...")
 
+    global first_run
+    first_run = True
+
     # Read the inputs to determine how many CRAC units are online
     crac_online = get_register_value(
         "holding_registers", 1, 3
@@ -111,7 +123,10 @@ def update_cooling(r):
     active = sum(crac_online)
     pid_error = inlet_temp - cfg.SETPOINT
     pid_output = mh.clamp(pid_error * 4.5, -100.0, 100.0)
-    capacity = mh.clamp(30 + active * 22 + pid_output * 0.3, 0.0, 100.0)
+    if active == 0:
+        capacity = 0
+    else:
+        capacity = mh.clamp(30 + active * 22 + pid_output * 0.3, 0.0, 100.0)
     flow = mh.clamp(active * 45 + mh.noise(8, 5), 0.0, 180.0)
 
     # Update Redis with current process data
@@ -141,7 +156,20 @@ def update_cooling(r):
     # Update holding registers with new values
     set_register_value("holding_registers", 4, holding_registers_data)
 
-    r.hset("CRAC", "connections", get_connection_count())
+    connection_count = get_connection_count()
+    r.hset("CRAC", "connections", connection_count)
+
+    # Enforce maximum allowed connections
+    MAX_CONNECTIONS = 5
+    if connection_count > MAX_CONNECTIONS:
+        log.critical(
+            f"Connection limit exceeded: {connection_count} active connections "
+            f"(max allowed: {MAX_CONNECTIONS}). Shutting down application."
+        )
+        # Raise an exception and terminate the application
+        raise SystemExit(
+            f"Too many connections: {connection_count} (max allowed: {MAX_CONNECTIONS})"
+        )
 
 
 def get_register(register_type):
