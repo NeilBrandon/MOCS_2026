@@ -1,5 +1,8 @@
 # Scratch notes for presentation
-*.md
+notes
+
+# Script working dir
+Scripts
 
 # Bash stuff in the netshoot
 .bash_history
@@ -8,6 +11,3 @@
 
 # Python cache
 __pycache__
-
-# Script working dir
-Scripts
